@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AirGuard – Local Air Quality Alert System</title>
+  <!-- Google Fonts for premium typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js for high-fidelity interactive history graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons via UNPKG for minimal and clean modern vector icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="app.css">
+  <!-- Core App Logic -->
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- Background Ambient Glow Blobs -->
+  <div class="glow-bg">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="desktop-layout-container">
+    
+    <!-- LEFT SIDE: SIMULATOR CONTROL DESK (Crucial for Hackathon/Recruiter Demonstrations) -->
+    <aside class="simulation-panel">
+      <div class="panel-header">
+        <div class="status-indicator-dot green"></div>
+        <h3>Developer Simulator Desk</h3>
+      </div>
+      <p class="panel-description">Use these live controls to simulate real-time environmental variations and test AirGuard's profile-based threshold response systems.</p>
+      
+      <!-- Sim Options -->
+      <div class="sim-group">
+        <label for="sim-location-select">Simulated Location:</label>
+        <select id="sim-location-select">
+          <option value="hills" selected>Green Hills (Suburbs)</option>
+          <option value="downtown">Downtown Core (Urban)</option>
+          <option value="industrial">Industrial Park (Heavy Emission)</option>
+          <option value="canyon">Dry Canyon (Dusty & Dry)</option>
+        </select>
+        <span class="api-placeholder-note"><i data-lucide="info" class="inline-icon"></i> API integration point: replace with navigator.geolocation or weather API.</span>
+      </div>
+
+      <div class="sim-group">
+        <div class="sim-label-row">
+          <label for="sim-aqi-slider">Custom AQI Level:</label>
+          <span id="sim-aqi-val" class="badge">42</span>
+        </div>
+        <input type="range" id="sim-aqi-slider" min="0" max="300" value="42" class="premium-slider">
+        <div class="sim-slider-ticks">
+          <span>0 (Good)</span>
+          <span>150 (Unhealthy)</span>
+          <span>300 (Haz)</span>
+        </div>
+      </div>
+
+      <div class="sim-metrics-grid">
+        <div class="sim-metric-input">
+          <label for="sim-pm25">PM2.5 (µg/m³)</label>
+          <input type="number" id="sim-pm25" value="8" min="0" max="400">
+        </div>
+        <div class="sim-metric-input">
+          <label for="sim-pm10">PM10 (µg/m³)</label>
+          <input type="number" id="sim-pm10" value="15" min="0" max="500">
+        </div>
+        <div class="sim-metric-input">
+          <label for="sim-temp">Temp (°C)</label>
+          <input type="number" id="sim-temp" value="24" min="-20" max="50">
+        </div>
+        <div class="sim-metric-input">
+          <label for="sim-humidity">Humidity (%)</label>
+          <input type="number" id="sim-humidity" value="55" min="0" max="100">
+        </div>
+      </div>
+
+      <div class="sim-actions">
+        <button id="btn-trigger-alert" class="btn btn-warning-glow">
+          <i data-lucide="bell-ring"></i> Force Emergency AQI Alert
+        </button>
+        <button id="btn-reset-sim" class="btn btn-outline">
+          <i data-lucide="refresh-cw"></i> Reset to Defaults
+        </button>
+      </div>
+
+      <div class="panel-footer">
+        <span>AirGuard MVP Prototype v1.0</span>
+      </div>
+    </aside>
+
+    <!-- CENTER / RIGHT SIDE: SMARTPHONE DEVICE WRAPPER -->
+    <main class="device-wrapper">
+      
+      <!-- Phone Bezel Details -->
+      <div class="device-bezel">
+        <div class="device-notch">
+          <div class="camera"></div>
+          <div class="speaker"></div>
+        </div>
+        <div class="device-volume volume-up"></div>
+        <div class="device-volume volume-down"></div>
+        <div class="device-power"></div>
+      </div>
+
+      <!-- Smartphone Screen Inner Container -->
+      <div class="screen-container">
+        
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span class="status-time" id="status-clock">09:48</span>
+          <div class="status-icons">
+            <i data-lucide="signal" class="sb-icon"></i>
+            <i data-lucide="wifi" class="sb-icon"></i>
+            <i data-lucide="battery" class="sb-icon"></i>
+          </div>
+        </div>
+
+        <!-- Dynamic Overlay Alert Banner (Pops up when AQI exceeds selected Profile threshold) -->
+        <div id="global-alert-banner" class="alert-banner hidden">
+          <div class="alert-icon-container">
+            <i data-lucide="alert-triangle"></i>
+          </div>
+          <div class="alert-content">
+            <h4 id="alert-banner-title">Air Quality Threshold Warning</h4>
+            <p id="alert-banner-msg">Air quality is unhealthy for your profile. Avoid outdoor exercise. Wear an N95 mask if going outside.</p>
+          </div>
+          <button id="btn-close-alert" class="alert-close-btn">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <!-- ==================== SCREENS ==================== -->
+        
+        <!-- 1. Splash Screen -->
+        <section id="screen-splash" class="app-screen active">
+          <div class="splash-content">
+            <div class="splash-logo-container">
+              <div class="pulse-ring"></div>
+              <i data-lucide="shield-alert" class="splash-icon"></i>
+            </div>
+            <h1 class="logo-title">AirGuard</h1>
+            <p class="logo-subtitle">Breathe Safe. Live Healthy.</p>
+            <div class="splash-loading-container">
+              <div class="loading-bar">
+                <div class="loading-fill" id="splash-progress"></div>
+              </div>
+              <span class="loading-text">Calibrating sensors...</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Login Screen -->
+        <section id="screen-login" class="app-screen">
+          <div class="auth-header">
+            <i data-lucide="shield-alert" class="auth-logo"></i>
+            <h2>Welcome Back</h2>
+            <p>Monitor your air, safeguard your health</p>
+          </div>
+          <form class="auth-form" id="login-form">
+            <div class="input-group">
+              <label for="login-email">Email Address</label>
+              <div class="input-wrapper">
+                <i data-lucide="mail"></i>
+                <input type="email" id="login-email" placeholder="name@domain.com" required value="demo@airguard.org">
+              </div>
+            </div>
+            <div class="input-group">
+              <div class="label-row">
+                <label for="login-password">Password</label>
+                <a href="#" id="link-forgot-pw" class="text-link">Forgot?</a>
+              </div>
+              <div class="input-wrapper">
+                <i data-lucide="lock"></i>
+                <input type="password" id="login-password" placeholder="••••••••" required value="password123">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+          </form>
+          <div class="auth-footer">
+            <p>Don't have an account? <a href="#" id="link-go-register" class="text-link">Sign Up</a></p>
+          </div>
+        </section>
+
+        <!-- 3. Register Screen -->
+        <section id="screen-register" class="app-screen">
+          <div class="auth-header">
+            <i data-lucide="user-plus" class="auth-logo"></i>
+            <h2>Create Account</h2>
+            <p>Join AirGuard and receive smart health alerts</p>
+          </div>
+          <form class="auth-form" id="register-form">
+            <div class="input-group">
+              <label for="reg-name">Full Name</label>
+              <div class="input-wrapper">
+                <i data-lucide="user"></i>
+                <input type="text" id="reg-name" placeholder="John Doe" required>
+              </div>
+            </div>
+            <div class="input-group">
+              <label for="reg-email">Email Address</label>
+              <div class="input-wrapper">
+                <i data-lucide="mail"></i>
+                <input type="email" id="reg-email" placeholder="john@domain.com" required>
+              </div>
+            </div>
+            <div class="input-group">
+              <label for="reg-password">Password</label>
+              <div class="input-wrapper">
+                <i data-lucide="lock"></i>
+                <input type="password" id="reg-password" placeholder="Min. 8 characters" required minlength="8">
+              </div>
+            </div>
+            <div class="input-group">
+              <label for="reg-profile">Select Health Profile</label>
+              <div class="input-wrapper">
+                <i data-lucide="activity"></i>
+                <select id="reg-profile">
+                  <option value="Healthy Adult">Healthy Adult</option>
+                  <option value="Child">Child</option>
+                  <option value="Elderly">Elderly</option>
+                  <option value="Asthma" selected>Asthma Patient</option>
+                  <option value="COPD">COPD Patient</option>
+                  <option value="Allergy">Allergy sufferer</option>
+                  <option value="Pregnant Woman">Pregnant Woman</option>
+                </select>
+              </div>
+              <small class="helper-text">This configures your default AQI alert threshold.</small>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Sign Up</button>
+          </form>
+          <div class="auth-footer">
+            <p>Already have an account? <a href="#" id="link-go-login" class="text-link">Sign In</a></p>
+          </div>
+        </section>
+
+        <!-- 4. Forgot Password Screen -->
+        <section id="screen-forgot" class="app-screen">
+          <div class="auth-header">
+            <i data-lucide="key" class="auth-logo"></i>
+            <h2>Forgot Password</h2>
+            <p>Enter your email to recover your login credentials</p>
+          </div>
+          <form class="auth-form" id="forgot-form">
+            <div class="input-group">
+              <label for="forgot-email">Email Address</label>
+              <div class="input-wrapper">
+                <i data-lucide="mail"></i>
+                <input type="email" id="forgot-email" placeholder="name@domain.com" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Send Reset Code</button>
+            <button type="button" id="btn-back-login" class="btn btn-outline btn-block">Back to Login</button>
+          </form>
+        </section>
+
+        <!-- 5. Location Permission Screen -->
+        <section id="screen-permission" class="app-screen">
+          <div class="permission-content">
+            <div class="location-animation">
+              <div class="geo-ring geo-ring-1"></div>
+              <div class="geo-ring geo-ring-2"></div>
+              <i data-lucide="map-pin" class="location-pin-icon"></i>
+            </div>
+            <h2>Location Access Required</h2>
+            <p>AirGuard calculates neighborhood-level air pollution by querying sensors near your current geographic position.</p>
+            
+            <div class="permission-actions">
+              <button id="btn-grant-location" class="btn btn-primary btn-block">
+                <i data-lucide="navigation"></i> Share Current Location
+              </button>
+              <button id="btn-manual-location" class="btn btn-outline btn-block">
+                <i data-lucide="search"></i> Select Location Manually
+              </button>
+            </div>
+
+            <!-- Manual input sheet (revealed if manually selected) -->
+            <div id="manual-location-select-container" class="manual-location-picker hidden">
+              <label for="manual-city">Choose Air Sensor Zone:</label>
+              <select id="manual-city">
+                <option value="hills">Green Hills (Suburbs)</option>
+                <option value="downtown">Downtown Core (Urban)</option>
+                <option value="industrial">Industrial Park (Heavy Emission)</option>
+                <option value="canyon">Dry Canyon (Dusty & Dry)</option>
+              </select>
+              <button id="btn-confirm-manual-city" class="btn btn-primary btn-block btn-sm">Confirm Location</button>
+            </div>
+
+            <!-- API warning placeholder -->
+            <div class="api-note">
+              <p><em>API/Backend Note:</em> In production, this calls browser Geolocation APIs and resolves spatial coordinates via Reverse Geocoding services (e.g. Mapbox, OpenStreetMap).</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dynamic Main App View Wrapper (Contains Header, Navigation and main content screen tags) -->
+        <div id="main-app-layout" class="app-layout hidden">
+          
+          <!-- Shared Screen Header -->
+          <header class="app-header">
+            <div class="header-left">
+              <div class="user-avatar" id="btn-header-profile">
+                <span id="user-avatar-initials">JD</span>
+              </div>
+              <div class="location-info">
+                <div class="location-label">Location</div>
+                <div class="location-current" id="header-location-name">Green Hills, CA</div>
+              </div>
+            </div>
+            <div class="header-right">
+              <button class="icon-button" id="btn-header-alerts" title="Notifications">
+                <i data-lucide="bell"></i>
+                <span class="notification-badge hidden" id="header-alert-badge">0</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Main Scrollable Screen Containers -->
+          <div class="main-content">
+            
+            <!-- Dashboard Screen -->
+            <section id="screen-dashboard" class="app-sub-screen active">
+              
+              <!-- 1. AQI Score Display Card -->
+              <div class="aqi-card-wrapper">
+                <div class="aqi-gauge-card" id="dashboard-aqi-card">
+                  <div class="aqi-gauge-header">
+                    <span class="aqi-label">LOCAL AIR QUALITY</span>
+                    <span class="aqi-realtime-badge"><span class="pulse-dot"></span>LIVE</span>
+                  </div>
+                  
+                  <div class="aqi-gauge-display">
+                    <div class="aqi-circle-outer">
+                      <div class="aqi-circle-value">
+                        <h2 id="aqi-value-text">42</h2>
+                        <span>AQI</span>
+                      </div>
+                    </div>
+                    <div class="aqi-gauge-details">
+                      <h3 id="aqi-category-text">Good</h3>
+                      <p id="aqi-category-desc">Air quality is considered satisfactory, and air pollution poses little or no risk.</p>
+                    </div>
+                  </div>
+
+                  <!-- Quick Threshold Comparison Indicator -->
+                  <div class="aqi-threshold-compare-row">
+                    <i data-lucide="heart" class="heart-icon"></i>
+                    <span id="dashboard-profile-limit-text">Threshold for Asthma: 50 AQI</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Pollutants Details Grid -->
+              <div class="section-title">
+                <h4>Primary Pollutants & Weather</h4>
+                <span class="last-updated" id="dashboard-last-updated">Updated: 09:48 AM</span>
+              </div>
+              <div class="metrics-grid">
+                <!-- PM2.5 -->
+                <div class="metric-card">
+                  <div class="metric-card-header">
+                    <span>PM2.5</span>
+                    <i data-lucide="wind"></i>
+                  </div>
+                  <div class="metric-value">
+                    <span id="val-pm25">8.5</span>
+                    <span class="unit">µg/m³</span>
+                  </div>
+                  <div class="metric-status green" id="status-pm25">Optimal</div>
+                </div>
+                <!-- PM10 -->
+                <div class="metric-card">
+                  <div class="metric-card-header">
+                    <span>PM10</span>
+                    <i data-lucide="wind"></i>
+                  </div>
+                  <div class="metric-value">
+                    <span id="val-pm10">15.2</span>
+                    <span class="unit">µg/m³</span>
+                  </div>
+                  <div class="metric-status green" id="status-pm10">Optimal</div>
+                </div>
+                <!-- Temp -->
+                <div class="metric-card">
+                  <div class="metric-card-header">
+                    <span>Temperature</span>
+                    <i data-lucide="thermometer"></i>
+                  </div>
+                  <div class="metric-value">
+                    <span id="val-temp">24</span>
+                    <span class="unit">°C</span>
+                  </div>
+                  <div class="metric-status" id="status-temp">Comfortable</div>
+                </div>
+                <!-- Humidity -->
+                <div class="metric-card">
+                  <div class="metric-card-header">
+                    <span>Humidity</span>
+                    <i data-lucide="droplet"></i>
+                  </div>
+                  <div class="metric-value">
+                    <span id="val-humidity">55</span>
+                    <span class="unit">%</span>
+                  </div>
+                  <div class="metric-status" id="status-humidity">Optimal</div>
+                </div>
+              </div>
+
+              <!-- 3. Health Profile Card -->
+              <div class="section-title">
+                <h4>Personalized Air Sentinel</h4>
+              </div>
+              <div class="glass-card sentinel-profile-card">
+                <div class="sentinel-header">
+                  <i data-lucide="shield-check" class="sentinel-badge-icon"></i>
+                  <div class="sentinel-meta">
+                    <h5 id="sentinel-profile-name">Asthma Profile Active</h5>
+                    <p>Alert Threshold is locked at <strong id="sentinel-profile-threshold">50 AQI</strong></p>
+                  </div>
+                  <button class="btn btn-sm btn-outline-glass" id="btn-quick-change-profile">Modify</button>
+                </div>
+                <div class="sentinel-dynamic-tip" id="sentinel-guidance-box">
+                  <span class="bullet-glow green"></span>
+                  <p id="sentinel-guidance-text">Current AQI is below your trigger point. Outdoor exercise is safe.</p>
+                </div>
+              </div>
+
+              <!-- 4. Health Recommendations -->
+              <div class="section-title">
+                <h4>Health Recommendations</h4>
+              </div>
+              <div class="recommendations-container" id="dashboard-recommendations-list">
+                <!-- Good State Recommendation -->
+                <div class="recommendation-item green-glow">
+                  <div class="rec-icon"><i data-lucide="check-circle-2"></i></div>
+                  <div class="rec-details">
+                    <h6>Outdoor Activities</h6>
+                    <p>Enjoy standard outdoor sports, walking, cycling, or gardening. Excellent air conditions.</p>
+                  </div>
+                </div>
+                <div class="recommendation-item green-glow">
+                  <div class="rec-icon"><i data-lucide="home"></i></div>
+                  <div class="rec-details">
+                    <h6>Ventilation</h6>
+                    <p>Open windows and allow fresh ambient air circulation to purify your indoor spaces.</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 5. Activity Suggestions Grid -->
+              <div class="section-title">
+                <h4>Outdoor Safety Guidelines</h4>
+              </div>
+              <div class="activities-scroll-row" id="dashboard-activity-row">
+                <!-- Activity cards populated via javascript -->
+                <div class="activity-card safe">
+                  <i data-lucide="footprints" class="act-icon"></i>
+                  <span class="act-name">Walking</span>
+                  <span class="act-status">Safe</span>
+                </div>
+                <div class="activity-card safe">
+                  <i data-lucide="bike" class="act-icon"></i>
+                  <span class="act-name">Cycling</span>
+                  <span class="act-status">Safe</span>
+                </div>
+                <div class="activity-card safe">
+                  <i data-lucide="flame" class="act-icon"></i>
+                  <span class="act-name">Jogging</span>
+                  <span class="act-status">Safe</span>
+                </div>
+                <div class="activity-card safe">
+                  <i data-lucide="trophy" class="act-icon"></i>
+                  <span class="act-name">Sports</span>
+                  <span class="act-status">Safe</span>
+                </div>
+                <div class="activity-card safe">
+                  <i data-lucide="sprout" class="act-icon"></i>
+                  <span class="act-name">Gardening</span>
+                  <span class="act-status">Safe</span>
+                </div>
+              </div>
+
+              <!-- Spacer for scroll -->
+              <div class="bottom-spacer"></div>
+
+            </section>
+
+            <!-- Forecast Screen -->
+            <section id="screen-forecast" class="app-sub-screen">
+              <div class="screen-title-banner">
+                <h3>24-Hour Forecast</h3>
+                <p>Simulated air trends based on local climate and traffic models.</p>
+              </div>
+
+              <!-- Forecast Graph Placeholder Card -->
+              <div class="glass-card forecast-summary-card">
+                <div class="forecast-headline">
+                  <div class="trend-icon green"><i data-lucide="trending-down"></i></div>
+                  <div class="trend-summary">
+                    <h5>Expect AQI Improvement</h5>
+                    <p>AQI is projected to drop below 40 by late evening due to cool coastal breezes.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-title">
+                <h4>Hourly Forecast Timeline</h4>
+              </div>
+              <!-- Timeline Grid -->
+              <div class="forecast-timeline" id="forecast-hourly-list">
+                <!-- Interactive hourly columns populated dynamically -->
+                <div class="forecast-hour-card">
+                  <span class="time">10:00 AM</span>
+                  <div class="mini-gauge good">42</div>
+                  <span class="temp">24°C</span>
+                  <span class="desc"><i data-lucide="smile"></i> Clean</span>
+                </div>
+                <div class="forecast-hour-card">
+                  <span class="time">01:00 PM</span>
+                  <div class="mini-gauge moderate">68</div>
+                  <span class="temp">27°C</span>
+                  <span class="desc"><i data-lucide="meh"></i> Traffic Peak</span>
+                </div>
+                <div class="forecast-hour-card">
+                  <span class="time">04:00 PM</span>
+                  <div class="mini-gauge moderate">75</div>
+                  <span class="temp">26°C</span>
+                  <span class="desc"><i data-lucide="meh"></i> High Temp</span>
+                </div>
+                <div class="forecast-hour-card">
+                  <span class="time">07:00 PM</span>
+                  <div class="mini-gauge good">48</div>
+                  <span class="temp">22°C</span>
+                  <span class="desc"><i data-lucide="smile"></i> Windy</span>
+                </div>
+                <div class="forecast-hour-card">
+                  <span class="time">10:00 PM</span>
+                  <div class="mini-gauge good">32</div>
+                  <span class="temp">19°C</span>
+                  <span class="desc"><i data-lucide="smile"></i> Optimal</span>
+                </div>
+              </div>
+
+              <div class="section-title">
+                <h4>Air Quality Index Category Info</h4>
+              </div>
+              <!-- Colors and info grid -->
+              <div class="glass-card aqi-color-info-card">
+                <ul class="aqi-color-legend">
+                  <li>
+                    <span class="color-dot good"></span>
+                    <div class="legend-meta">
+                      <strong>0 - 50 (Good)</strong>
+                      <p>Air quality is satisfactory. Safe for outdoor activities.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="color-dot moderate"></span>
+                    <div class="legend-meta">
+                      <strong>51 - 100 (Moderate)</strong>
+                      <p>Sensitive individuals may experience minor throat irritation.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="color-dot unhealthy-sensitive"></span>
+                    <div class="legend-meta">
+                      <strong>101 - 150 (Unhealthy for Sensitive Groups)</strong>
+                      <p>Asthma & allergy profiles should scale back intense exercise.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="color-dot unhealthy"></span>
+                    <div class="legend-meta">
+                      <strong>151 - 200 (Unhealthy)</strong>
+                      <p>N95 masks advised. Active groups should avoid outdoor activities.</p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="color-dot hazardous"></span>
+                    <div class="legend-meta">
+                      <strong>201+ (Hazardous)</strong>
+                      <p>Stay indoors. Keep windows closed. Activate air purifiers.</p>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="bottom-spacer"></div>
+            </section>
+
+            <!-- History Screen -->
+            <section id="screen-history" class="app-sub-screen">
+              <div class="screen-title-banner">
+                <h3>Air Quality History</h3>
+                <p>Review atmospheric trends over the past 7 days.</p>
+              </div>
+
+              <!-- High fidelity line chart container -->
+              <div class="glass-card chart-container-card">
+                <div class="chart-header">
+                  <h5>Weekly AQI Trend</h5>
+                  <div class="chart-legend-labels">
+                    <span class="lbl"><span class="dot primary"></span>Daily Peak</span>
+                    <span class="lbl"><span class="dot secondary"></span>Threshold</span>
+                  </div>
+                </div>
+                <div class="chart-wrapper">
+                  <canvas id="weeklyAqiChart"></canvas>
+                </div>
+              </div>
+
+              <!-- History statistics -->
+              <div class="section-title">
+                <h4>7-Day Analytics</h4>
+              </div>
+              <div class="history-stats-grid">
+                <div class="stat-card">
+                  <span class="stat-lbl">Average AQI</span>
+                  <h3 id="hist-avg-aqi">48</h3>
+                  <span class="stat-tag green">Good</span>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-lbl">Peak Exposure</span>
+                  <h3 id="hist-peak-aqi">112</h3>
+                  <span class="stat-tag red">Unhealthy for Sensitive</span>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-lbl">Days Above Threshold</span>
+                  <h3 id="hist-days-above">1 Day</h3>
+                  <span class="stat-tag orange">Moderate Risk</span>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-lbl">Clean Air Score</span>
+                  <h3 id="hist-clean-score">92%</h3>
+                  <span class="stat-tag green">Excellent</span>
+                </div>
+              </div>
+
+              <!-- API notice for logs database -->
+              <div class="glass-card api-info-notice">
+                <div class="icon"><i data-lucide="database"></i></div>
+                <div class="content">
+                  <h6>Production Database Connection</h6>
+                  <p>In full deployments, history loads via RESTful API queries from timeseries databases (e.g., InfluxDB, PostgreSQL/TimescaleDB) feeding from sensor stations.</p>
+                </div>
+              </div>
+
+              <div class="bottom-spacer"></div>
+            </section>
+
+            <!-- Health Profile Screen -->
+            <section id="screen-profile" class="app-sub-screen">
+              <div class="screen-title-banner">
+                <h3>Health Profile Setup</h3>
+                <p>Personalize AirGuard's alerts. Select your profile to calculate your safe breathing thresholds.</p>
+              </div>
+
+              <form id="profile-edit-form">
+                <div class="section-title">
+                  <h4>Choose Respiratory Profile</h4>
+                </div>
+                <div class="profiles-card-grid" id="profile-select-grid">
+                  <!-- Healthy Adult -->
+                  <div class="profile-select-card" data-profile="Healthy Adult" data-default-threshold="150">
+                    <div class="profile-icon-box"><i data-lucide="smile"></i></div>
+                    <h5>Healthy Adult</h5>
+                    <span class="p-threshold">Threshold: 150 AQI</span>
+                  </div>
+                  <!-- Asthma -->
+                  <div class="profile-select-card active" data-profile="Asthma" data-default-threshold="50">
+                    <div class="profile-icon-box"><i data-lucide="shield-alert"></i></div>
+                    <h5>Asthma</h5>
+                    <span class="p-threshold">Threshold: 50 AQI</span>
+                  </div>
+                  <!-- Elderly -->
+                  <div class="profile-select-card" data-profile="Elderly" data-default-threshold="100">
+                    <div class="profile-icon-box"><i data-lucide="heart"></i></div>
+                    <h5>Elderly</h5>
+                    <span class="p-threshold">Threshold: 100 AQI</span>
+                  </div>
+                  <!-- Child -->
+                  <div class="profile-select-card" data-profile="Child" data-default-threshold="100">
+                    <div class="profile-icon-box"><i data-lucide="baby"></i></div>
+                    <h5>Child</h5>
+                    <span class="p-threshold">Threshold: 100 AQI</span>
+                  </div>
+                  <!-- COPD -->
+                  <div class="profile-select-card" data-profile="COPD" data-default-threshold="50">
+                    <div class="profile-icon-box"><i data-lucide="activity"></i></div>
+                    <h5>COPD</h5>
+                    <span class="p-threshold">Threshold: 50 AQI</span>
+                  </div>
+                  <!-- Allergy -->
+                  <div class="profile-select-card" data-profile="Allergy" data-default-threshold="100">
+                    <div class="profile-icon-box"><i data-lucide="flower2"></i></div>
+                    <h5>Allergy</h5>
+                    <span class="p-threshold">Threshold: 100 AQI</span>
+                  </div>
+                  <!-- Pregnant Woman -->
+                  <div class="profile-select-card" data-profile="Pregnant Woman" data-default-threshold="100">
+                    <div class="profile-icon-box"><i data-lucide="sparkles"></i></div>
+                    <h5>Pregnant</h5>
+                    <span class="p-threshold">Threshold: 100 AQI</span>
+                  </div>
+                </div>
+
+                <div class="section-title">
+                  <h4>Custom Alert Threshold</h4>
+                </div>
+                <div class="glass-card slider-config-card">
+                  <div class="slider-header">
+                    <span>Alert when AQI exceeds:</span>
+                    <span class="slider-badge" id="profile-slider-val">50 AQI</span>
+                  </div>
+                  <input type="range" id="profile-aqi-threshold-slider" min="30" max="250" value="50" class="premium-slider">
+                  <div class="slider-scale-labels">
+                    <span>Sensitive (30)</span>
+                    <span>Moderate (100)</span>
+                    <span>General (150)</span>
+                    <span>Extreme (250)</span>
+                  </div>
+                  <p class="slider-explanation">When local outdoor sensors exceed this custom threshold, AirGuard will deliver immediate health warnings and alert banners.</p>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">
+                  <i data-lucide="save"></i> Save Health Configuration
+                </button>
+              </form>
+
+              <div class="bottom-spacer"></div>
+            </section>
+
+            <!-- Notifications Screen -->
+            <section id="screen-notifications" class="app-sub-screen">
+              <div class="screen-title-banner">
+                <h3>Notifications Inbox</h3>
+                <p>Review the history of air quality warnings and threshold alerts triggered on your account.</p>
+              </div>
+
+              <div class="notifications-actions-bar">
+                <span id="notifications-count">No alerts triggered yet</span>
+                <button id="btn-clear-notifications" class="btn btn-sm btn-outline-glass">
+                  <i data-lucide="trash-2"></i> Clear Inbox
+                </button>
+              </div>
+
+              <!-- Notifications feed list -->
+              <div class="notifications-feed-list" id="notifications-feed-container">
+                <!-- Fallback Empty State -->
+                <div class="empty-notifications-state" id="notifications-empty-state">
+                  <i data-lucide="bell-off"></i>
+                  <h5>Your skies are clear</h5>
+                  <p>When the local sensor grid triggers a threshold breach relative to your health profile, history logs appear here.</p>
+                </div>
+              </div>
+
+              <div class="bottom-spacer"></div>
+            </section>
+
+            <!-- Settings Screen -->
+            <section id="screen-settings" class="app-sub-screen">
+              <div class="screen-title-banner">
+                <h3>Settings</h3>
+                <p>Customize system behavior, visual styles, and mock database metrics.</p>
+              </div>
+
+              <div class="section-title">
+                <h4>Preferences</h4>
+              </div>
+              <div class="glass-card settings-card-list">
+                <!-- Theme Control -->
+                <div class="settings-item">
+                  <div class="item-icon"><i data-lucide="moon"></i></div>
+                  <div class="item-details">
+                    <h6>Dark Mode Settings</h6>
+                    <p>Toggle AMOLED dark themes</p>
+                  </div>
+                  <div class="item-action">
+                    <label class="premium-switch">
+                      <input type="checkbox" id="settings-theme-toggle" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- GPS Simulation Toggle -->
+                <div class="settings-item">
+                  <div class="item-icon"><i data-lucide="navigation-2"></i></div>
+                  <div class="item-details">
+                    <h6>GPS Geolocation</h6>
+                    <p>Acquire coordinates automatically</p>
+                  </div>
+                  <div class="item-action">
+                    <label class="premium-switch">
+                      <input type="checkbox" id="settings-gps-toggle" checked>
+                      <span class="switch-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Desktop simulator helper link -->
+                <div class="settings-item link-item" id="settings-open-sim-trigger">
+                  <div class="item-icon"><i data-lucide="sliders"></i></div>
+                  <div class="item-details">
+                    <h6>Open Simulator Controls</h6>
+                    <p>Reviewer options tray</p>
+                  </div>
+                  <i data-lucide="chevron-right" class="chevron"></i>
+                </div>
+              </div>
+
+              <div class="section-title">
+                <h4>System & Security</h4>
+              </div>
+              <div class="glass-card settings-card-list">
+                <!-- Profile Settings -->
+                <div class="settings-item link-item" id="settings-nav-profile">
+                  <div class="item-icon"><i data-lucide="user-cog"></i></div>
+                  <div class="item-details">
+                    <h6>Configure Health Profile</h6>
+                    <p>Adjust medical triggers & thresholds</p>
+                  </div>
+                  <i data-lucide="chevron-right" class="chevron"></i>
+                </div>
+
+                <!-- Reset application data -->
+                <div class="settings-item link-item red-tint" id="settings-reset-database">
+                  <div class="item-icon"><i data-lucide="refresh-cw"></i></div>
+                  <div class="item-details">
+                    <h6>Reset Demo Database</h6>
+                    <p>Purge local cache and defaults</p>
+                  </div>
+                  <i data-lucide="trash-2" class="chevron"></i>
+                </div>
+
+                <!-- About Screen Navigation Link -->
+                <div class="settings-item link-item" id="settings-nav-about">
+                  <div class="item-icon"><i data-lucide="info"></i></div>
+                  <div class="item-details">
+                    <h6>About AirGuard</h6>
+                    <p>Academic & structural credits</p>
+                  </div>
+                  <i data-lucide="chevron-right" class="chevron"></i>
+                </div>
+              </div>
+
+              <div class="section-title">
+                <h4>Authentication</h4>
+              </div>
+              <button id="btn-sign-out" class="btn btn-outline btn-block">
+                <i data-lucide="log-out"></i> Sign Out from Account
+              </button>
+
+              <div class="bottom-spacer"></div>
+            </section>
+
+            <!-- About Screen -->
+            <section id="screen-about" class="app-sub-screen">
+              <div class="about-header-card">
+                <i data-lucide="shield-alert" class="about-logo"></i>
+                <h3>About AirGuard</h3>
+                <span class="badge">V1.0.0 (MVP Build)</span>
+              </div>
+
+              <div class="section-title">
+                <h4>Architecture Summary</h4>
+              </div>
+              <div class="glass-card about-info-card">
+                <p>AirGuard is structured as a client-side Single Page Application designed to model modern mobile applications. It demonstrates key requirements for mobile air pollution alerts, custom thresholds, and real-time health profile triggers.</p>
+              </div>
+
+              <div class="section-title">
+                <h4>Mock Data & APIs</h4>
+              </div>
+              <div class="glass-card about-info-card">
+                <h6>API Integration points:</h6>
+                <ul>
+                  <li><strong>Air Pollution Metrics:</strong> Integrate <a href="https://openweathermap.org/api/air-pollution" target="_blank">OpenWeatherMap AQI API</a> or <a href="https://developers.google.com/maps/documentation/air-quality" target="_blank">Google Air Quality API</a>.</li>
+                  <li><strong>Weather Conditions:</strong> Integrate OpenWeatherMap Weather API.</li>
+                  <li><strong>Push Notifications:</strong> Utilize <a href="https://firebase.google.com/docs/cloud-messaging" target="_blank">Firebase Cloud Messaging (FCM)</a> or iOS Web Push APIs for native background alerting.</li>
+                  <li><strong>Backend Database:</strong> Transition to Node.js/Express or Python/FastAPI with MongoDB/PostgreSQL to host account registration, user custom thresholds, and history databases.</li>
+                </ul>
+              </div>
+
+              <div class="section-title">
+                <h4>Project Design Credits</h4>
+              </div>
+              <div class="glass-card about-info-card">
+                <p>Designed and programmed as an advanced, high-fidelity responsive prototype for university design presentations, portfolios, and hackathon showcases.</p>
+              </div>
+
+              <button id="btn-back-settings-from-about" class="btn btn-outline btn-block">
+                <i data-lucide="arrow-left"></i> Back to Settings
+              </button>
+
+              <div class="bottom-spacer"></div>
+            </section>
+
+          </div>
+
+          <!-- Shared Sticky Bottom Navigation Bar -->
+          <nav class="bottom-nav">
+            <button class="nav-item active" data-target="screen-dashboard">
+              <i data-lucide="layout-dashboard"></i>
+              <span>Home</span>
+            </button>
+            <button class="nav-item" data-target="screen-forecast">
+              <i data-lucide="calendar"></i>
+              <span>Forecast</span>
+            </button>
+            <button class="nav-item" data-target="screen-history">
+              <i data-lucide="trending-up"></i>
+              <span>History</span>
+            </button>
+            <button class="nav-item" data-target="screen-profile">
+              <i data-lucide="user"></i>
+              <span>Profile</span>
+            </button>
+            <button class="nav-item" data-target="screen-settings">
+              <i data-lucide="settings"></i>
+              <span>Settings</span>
+            </button>
+          </nav>
+
+        </div>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- FLOATING TRIGGER BUTTON (Acts as access to Simulator Panel on small viewports where panel is hidden by default) -->
+  <button id="btn-floating-simulator" class="floating-sim-trigger" title="Simulator Controls">
+    <i data-lucide="sliders"></i>
+    <span class="btn-tooltip">Simulator Console</span>
+  </button>
+
+</body>
+</html>
